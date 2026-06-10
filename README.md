@@ -4,7 +4,7 @@ A comprehensive, interactive web-based pharmacokinetics and pharmacodynamics sim
 
 **Version**: 2.0.0 | **License**: MIT
 
-## 🎯 Features
+##  Features
 
 ### 1. **Advanced Compartment Models**
 - 1 to N-Compartment Models (up to 10 compartments)
@@ -63,7 +63,7 @@ Pre-loaded clinical parameters for **40 drugs** across 33 therapeutic categories
 
 ---
 
-## 🏗️ Tech Stack
+##  Tech Stack
 
 | Layer | Technology | Version |
 |-------|-----------|---------|
@@ -79,7 +79,7 @@ Pre-loaded clinical parameters for **40 drugs** across 33 therapeutic categories
 
 ---
 
-## 📋 Installation & Setup
+##  Installation & Setup
 
 ### Prerequisites
 - Node.js 18+
@@ -131,7 +131,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 
 ---
 
-## 🔬 Mathematical Models
+##  Mathematical Models
 
 ### PK Models
 
@@ -161,7 +161,7 @@ $$\frac{dE}{dt} = k_{in} \cdot \left(1 - \frac{I_{max} \cdot C}{IC_{50} + C}\rig
 
 ---
 
-## 👨‍💻 Project Structure
+##  Project Structure
 
 ```
 PKPD Simulator/
@@ -230,7 +230,7 @@ PKPD Simulator/
 
 ---
 
-## 🔌 API Reference
+##  API Reference
 
 ### Endpoints
 
@@ -282,7 +282,7 @@ PKPD Simulator/
 
 ---
 
-## ✅ Testing
+##  Testing
 
 ### Automated Tests (41 total)
 ```bash
@@ -312,7 +312,7 @@ curl -X POST http://localhost:8000/api/simulate \
 
 ---
 
-## 📈 Future Enhancements
+##  Future Enhancements
 
 - [ ] Multi-dose steady-state calculations
 - [ ] Nonlinear (Michaelis-Menten) kinetics for Phenytoin
@@ -325,7 +325,7 @@ curl -X POST http://localhost:8000/api/simulate \
 
 ---
 
-## 📚 References
+##  References
 
 1. Rowland, M., & Tozer, T. N. (2011). *Clinical Pharmacokinetics and Pharmacodynamics* (4th ed.)
 2. Gabrielsson, J., & Weiner, D. (2016). *Pharmacokinetic and Pharmacodynamic Data Analysis* (5th ed.)
@@ -358,6 +358,6 @@ Edit `backend/app/data/drugs.json`:
 
 ---
 
-## 📝 License
+##  License
 
 Educational use - cite as: "PK/PD Simulator v2.0 - Educational Tool"
