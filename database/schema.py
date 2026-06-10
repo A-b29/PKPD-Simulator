@@ -1,0 +1,162 @@
+"""
+Database Setup and Schema for PKPD Simulator
+"""
+
+DRUG_DATABASE = {
+    "vancomycin": {
+        "id": 1,
+        "name": "Vancomycin",
+        "description": "Glycopeptide antibiotic for Gram-positive infections",
+        "mechanism": "Cell wall synthesis inhibition",
+        "vd": 0.7,
+        "cl": 0.05,
+        "ka": 0,
+        "route": "IV",
+        "therapeutic_min": 10,
+        "therapeutic_max": 20,
+        "toxic_threshold": 50,
+        "target_trough": 15,
+        "dosing_interval": 12,
+        "half_life": 6,
+        "protein_binding": 0.30,
+        "adverse_effects": "Nephrotoxicity (AKI), Ototoxicity, Red man syndrome",
+        "drug_interactions": "NSAIDs, ACE inhibitors (heightened nephrotoxicity risk)",
+        "po_bioavailability": 0,  # IV only
+        "special_populations": {"renal_impairment": "Dose adjustment required", "dialysis": "Removed by hemodialysis"},
+    },
+    "phenytoin": {
+        "id": 2,
+        "name": "Phenytoin",
+        "description": "First-generation anticonvulsant for epilepsy and arrhythmias",
+        "mechanism": "Sodium channel blockade",
+        "vd": 0.65,
+        "cl": 0.005,
+        "ka": 0.2,
+        "route": "Oral",
+        "therapeutic_min": 10,
+        "therapeutic_max": 20,
+        "toxic_threshold": 40,
+        "saturation": True,  # Nonlinear kinetics
+        "dosing_interval": 12,
+        "half_life": 12,  # Variable due to saturation
+        "protein_binding": 0.90,
+        "adverse_effects": "Gingival hyperplasia, Ataxia, Peripheral neuropathy, Lupus-like syndrome",
+        "drug_interactions": "Warfarin (decreased): ,Carbamazepine (decreased), Alcohol (altered)",
+        "special_populations": {"pregnancy": "Category D - teratogenic", "renal_impairment": "Minor adjustment"},
+    },
+    "gentamicin": {
+        "id": 3,
+        "name": "Gentamicin",
+        "description": "Aminoglycoside antibiotic for Gram-negative infections",
+        "mechanism": "Bacterial protein synthesis inhibition (bactericidal)",
+        "vd": 0.25,
+        "cl": 0.08,
+        "ka": 0,
+        "route": "IV",
+        "therapeutic_min": 5,
+        "therapeutic_max": 10,
+        "toxic_threshold": 12,
+        "target_peak": 8,
+        "target_trough": 1,
+        "dosing_interval": 24,
+        "half_life": 2,
+        "protein_binding": 0.0,
+        "adverse_effects": "Ototoxicity (irreversible), Nephrotoxicity, Vestibulotoxicity",
+        "drug_interactions": "NSAIDs, Amphotericin-B, Cisplatin (all increase nephrotoxicity)",
+        "special_populations": {
+            "renal_impairment": "Extended interval dosing recommended",
+            "elderly": "Increased nephrotoxicity and ototoxicity risk",
+        },
+    },
+    "warfarin": {
+        "id": 4,
+        "name": "Warfarin",
+        "description": "Oral anticoagulant for thromboembolic prevention",
+        "mechanism": "Inhibition of vitamin K-dependent clotting factors",
+        "vd": 0.14,
+        "cl": 0.002,
+        "ka": 1.4,
+        "route": "Oral",
+        "therapeutic_min": 2,
+        "therapeutic_max": 4,
+        "toxic_threshold": 10,
+        "target_inr": 2.5,
+        "dosing_interval": 24,
+        "half_life": 40,
+        "protein_binding": 0.99,
+        "adverse_effects": "Bleeding, Hemorrhage, Skin necrosis, Purple toe syndrome",
+        "drug_interactions": "NSAIDs (increased bleeding), Aspirin (increased bleeding), Cranberry juice (unpredictable)",
+        "special_populations": {"pregnancy": "Contraindicated (teratogenic)", "renal_impairment": "Minor adjustment"},
+        "monitoring": "INR (International Normalized Ratio)",
+    },
+    "digoxin": {
+        "id": 5,
+        "name": "Digoxin",
+        "description": "Cardiac glycoside for heart failure and atrial fibrillation",
+        "mechanism": "Na-K ATPase inhibition and increased AV nodal refractoriness",
+        "vd": 7.3,
+        "cl": 0.06,
+        "ka": 1.0,
+        "route": "Oral",
+        "therapeutic_min": 0.5,
+        "therapeutic_max": 2.0,
+        "toxic_threshold": 2.5,
+        "dosing_interval": 24,
+        "half_life": 36,
+        "protein_binding": 0.25,
+        "adverse_effects": "Arrhythmias (AV block, PVCs), GI distress (nausea, anorexia), Visual disturbances",
+        "drug_interactions": "Verapamil (increased digoxin), Amiodarone (increased digoxin), NSAIDs (decreased renal clearance)",
+        "special_populations": {
+            "renal_impairment": "Significant dose adjustment required",
+            "elderly": "Increased digoxin sensitivity",
+            "hypokalemia": "Increased digoxin toxicity risk",
+        },
+        "monitoring": "Serum potassium, Renal function",
+    },
+}
+
+# SQL Schema for PostgreSQL
+SQL_SCHEMA = """
+CREATE TABLE drugs (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    description TEXT,
+    mechanism TEXT,
+    vd FLOAT NOT NULL,
+    cl FLOAT NOT NULL,
+    ka FLOAT DEFAULT 0,
+    route VARCHAR(20) NOT NULL,
+    therapeutic_min FLOAT NOT NULL,
+    therapeutic_max FLOAT NOT NULL,
+    toxic_threshold FLOAT NOT NULL,
+    dosing_interval FLOAT NOT NULL,
+    half_life FLOAT,
+    protein_binding FLOAT DEFAULT 0.5,
+    adverse_effects TEXT,
+    drug_interactions TEXT,
+    special_populations JSONB,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE simulations (
+    id SERIAL PRIMARY KEY,
+    user_id INT,
+    drug_id INT NOT NULL REFERENCES drugs(id),
+    parameters JSONB NOT NULL,
+    results JSONB NOT NULL,
+    cmax FLOAT,
+    tmax FLOAT,
+    auc FLOAT,
+    half_life_calculated FLOAT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(255) UNIQUE,
+    email VARCHAR(255) UNIQUE,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+"""
