@@ -354,6 +354,37 @@ class CovariateAdjustmentResponse(BaseModel):
     adjusted_half_life: float = Field(..., description="Half-life with adjusted params (h)")
 
 
+class DrugInteraction(BaseModel):
+    """A single drug-drug interaction record."""
+
+    drug_a: str = Field(..., description="First drug (database key)")
+    drug_b: str = Field(..., description="Second drug (database key)")
+    severity: str = Field(..., description="Severity: 'major', 'moderate', or 'minor'")
+    mechanism: str = Field("", description="Pharmacologic mechanism of the interaction")
+    effect: str = Field("", description="Clinical consequence")
+    management: str = Field("", description="Recommended management")
+
+
+class InteractionCheckRequest(BaseModel):
+    """Request to screen a list of co-prescribed drugs for interactions."""
+
+    drugs: List[str] = Field(
+        ..., min_length=1, description="List of drug names/keys to screen together"
+    )
+
+
+class InteractionCheckResponse(BaseModel):
+    """Result of screening a drug list for interactions."""
+
+    interactions: List[DrugInteraction] = Field(
+        ..., description="Interactions found among the supplied drugs"
+    )
+    count: int = Field(..., ge=0, description="Number of interactions found")
+    highest_severity: Optional[str] = Field(
+        None, description="Most severe interaction found, if any"
+    )
+
+
 class MetricsResponse(BaseModel):
     """Response model for real-time metrics calculation."""
 

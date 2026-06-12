@@ -12,7 +12,7 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 import logging
 
-from app.routes import simulation, drugs, health, patient
+from app.routes import simulation, drugs, health, patient, interactions
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +114,9 @@ app.include_router(drugs.router)
 # Patient covariate endpoints
 app.include_router(patient.router)
 
+# Drug-drug interaction endpoints
+app.include_router(interactions.router)
+
 # ==================== ROOT ENDPOINTS ====================
 
 
@@ -136,6 +139,7 @@ async def root():
             "metrics": "/api/calculate/metrics",
             "parameters": "/api/estimate/parameters",
             "covariates": "/api/patient/covariates",
+            "interactions": "/api/interactions",
             "drugs": "/api/drugs",
             "health": "/api/health",
         },
