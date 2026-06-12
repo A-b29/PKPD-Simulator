@@ -7,8 +7,10 @@ import { SimulationButton, PKMetricsDisplay } from "@/components/SimulationContr
 import { DrugSelector } from "@/components/DrugSelector";
 import { ConcentrationChart } from "@/components/ConcentrationChart";
 import { AdvancedParametersPanel } from "@/components/AdvancedParametersPanel";
+import { DosingKineticsPanel } from "@/components/DosingKineticsPanel";
 import { HarmonicsPanel } from "@/components/HarmonicsPanel";
 import { PostDurationMetrics } from "@/components/PostDurationMetrics";
+import { SteadyStateMetrics } from "@/components/SteadyStateMetrics";
 import { DashboardHeader } from "@/components/DashboardHeader";
 import { PresetSelector } from "@/components/PresetSelector";
 import { RealTimeInfoDashboard } from "@/components/RealTimeInfoDashboard";
@@ -18,9 +20,11 @@ import { SensitivityAnalysisPanel } from "@/components/SensitivityAnalysisPanel"
 import { ExportTools } from "@/components/ExportTools";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { DrugInteractionChecker } from "@/components/DrugInteractionChecker";
+import { SimulationHistoryPanel } from "@/components/SimulationHistoryPanel";
 import { useSimulationStore } from "@/store/simulationStore";
 
-type TabId = "basic" | "population" | "advanced" | "comparison";
+type TabId = "basic" | "population" | "advanced" | "comparison" | "interactions" | "history";
 
 interface TabDef {
   id: TabId;
@@ -33,6 +37,8 @@ const TABS: TabDef[] = [
   { id: "population", label: "Population Analysis", icon: "👥" },
   { id: "advanced", label: "Sensitivity & Advanced", icon: "🎯" },
   { id: "comparison", label: "Comparison", icon: "🔄" },
+  { id: "interactions", label: "Interactions", icon: "⚠️" },
+  { id: "history", label: "History", icon: "🕑" },
 ];
 
 export default function Home() {
@@ -46,6 +52,7 @@ export default function Home() {
 
   const [activeTab, setActiveTab] = useState<TabId>("basic");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [showDosing, setShowDosing] = useState(false);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-950 text-gray-900 dark:text-gray-100 transition-colors">
@@ -158,6 +165,17 @@ export default function Home() {
                     </CollapsibleSection>
 
                     <CollapsibleSection
+                      title="Dosing & Elimination Kinetics"
+                      open={showDosing}
+                      onToggle={() => setShowDosing((v) => !v)}
+                      accent="from-indigo-500 to-blue-600"
+                    >
+                      <ErrorBoundary label="Dosing & kinetics">
+                        <DosingKineticsPanel />
+                      </ErrorBoundary>
+                    </CollapsibleSection>
+
+                    <CollapsibleSection
                       title="Harmonic Modulation"
                       open={showHarmonics}
                       onToggle={toggleHarmonics}
@@ -184,6 +202,10 @@ export default function Home() {
                       <PostDurationMetrics result={result} loading={loading} />
                     </ErrorBoundary>
 
+                    <ErrorBoundary label="Steady-state metrics">
+                      <SteadyStateMetrics result={result} />
+                    </ErrorBoundary>
+
                     <ErrorBoundary label="Export tools">
                       <ExportTools />
                     </ErrorBoundary>
@@ -206,6 +228,18 @@ export default function Home() {
               {activeTab === "comparison" && (
                 <ErrorBoundary label="Comparison panel">
                   <ComparisonPanel />
+                </ErrorBoundary>
+              )}
+
+              {activeTab === "interactions" && (
+                <ErrorBoundary label="Interaction checker">
+                  <DrugInteractionChecker />
+                </ErrorBoundary>
+              )}
+
+              {activeTab === "history" && (
+                <ErrorBoundary label="History panel">
+                  <SimulationHistoryPanel />
                 </ErrorBoundary>
               )}
             </div>

@@ -1,5 +1,5 @@
 import axios, { AxiosError } from "axios";
-import { SimulationParams, SimulationResult, PopulationSimulationResult, SensitivityAnalysisResult, ParameterEstimationResult, MetricsCalculation } from "@/types";
+import { SimulationParams, SimulationResult, PopulationSimulationResult, SensitivityAnalysisResult, ParameterEstimationResult, MetricsCalculation, PatientCovariates, CovariateAdjustment, DrugInteraction, InteractionCheckResult, SimulationRecordSummary, SimulationRecordDetail } from "@/types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 const API_TIMEOUT = parseInt(process.env.NEXT_PUBLIC_API_TIMEOUT || "30000", 10);
@@ -132,6 +132,16 @@ export async function fetchDrugs() {
 }
 
 /**
+ * Fetch all drug database keys (e.g. "valproic_acid"), used for interaction checks
+ */
+export async function fetchDrugNames(): Promise<string[]> {
+  return withRetry(async () => {
+    const response = await apiClient.get<string[]>("/api/drugs/names");
+    return response.data;
+  });
+}
+
+/**
  * Fetch a specific drug by name
  */
 export async function fetchDrug(drugName: string) {
@@ -233,6 +243,110 @@ export async function estimateParameters(
       }
     );
     return response.data;
+  });
+}
+
+/**
+ * Preview covariate-adjusted PK parameters (allometric + renal scaling)
+ */
+export async function adjustForCovariates(
+  vd: number,
+  cl: number,
+  covariates: PatientCovariates
+): Promise<CovariateAdjustment> {
+  return withRetry(async () => {
+    const response = await apiClient.post<CovariateAdjustment>(
+      "/api/patient/covariates",
+      { vd, cl, covariates }
+    );
+    return response.data;
+  });
+}
+
+/**
+ * Fetch the full drug-drug interaction database
+ */
+export async function fetchInteractions(): Promise<DrugInteraction[]> {
+  return withRetry(async () => {
+    const response = await apiClient.get<DrugInteraction[]>("/api/interactions");
+    return response.data;
+  });
+}
+
+/**
+ * Screen a list of co-prescribed drugs for interactions
+ */
+export async function checkInteractions(drugs: string[]): Promise<InteractionCheckResult> {
+  return withRetry(async () => {
+    const response = await apiClient.post<InteractionCheckResult>(
+      "/api/interactions/check",
+      { drugs }
+    );
+    return response.data;
+  });
+}
+
+/**
+ * Fetch interactions involving a single drug
+ */
+export async function fetchInteractionsForDrug(drug: string): Promise<DrugInteraction[]> {
+  return withRetry(async () => {
+    const response = await apiClient.get<DrugInteraction[]>(`/api/interactions/${drug}`);
+    return response.data;
+  });
+}
+
+/**
+ * Persist a simulation to history
+ */
+export async function saveSimulation(
+  parameters: SimulationParams,
+  results: SimulationResult,
+  label: string = "",
+  drugName: string = ""
+): Promise<SimulationRecordDetail> {
+  return withRetry(async () => {
+    const response = await apiClient.post<SimulationRecordDetail>("/api/history", {
+      label,
+      drug_name: drugName,
+      parameters,
+      results,
+    });
+    return response.data;
+  });
+}
+
+/**
+ * List saved simulations (newest first)
+ */
+export async function fetchHistory(
+  limit: number = 50,
+  offset: number = 0
+): Promise<SimulationRecordSummary[]> {
+  return withRetry(async () => {
+    const response = await apiClient.get<SimulationRecordSummary[]>("/api/history", {
+      params: { limit, offset },
+    });
+    return response.data;
+  });
+}
+
+/**
+ * Fetch a single saved simulation by id
+ */
+export async function fetchHistoryItem(id: number): Promise<SimulationRecordDetail> {
+  return withRetry(async () => {
+    const response = await apiClient.get<SimulationRecordDetail>(`/api/history/${id}`);
+    return response.data;
+  });
+}
+
+/**
+ * Delete a saved simulation
+ */
+export async function deleteHistory(id: number): Promise<void> {
+  return withRetry(async () => {
+    await apiClient.delete(`/api/history/${id}`);
   });
 }
 
