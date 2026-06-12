@@ -3,6 +3,7 @@ Pydantic request/response models for API endpoints.
 All models use Pydantic v2 syntax with proper field validators.
 """
 
+from datetime import datetime
 from typing import List, Dict, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -313,6 +314,34 @@ class ParameterEstimationResponse(BaseModel):
     time: List[float] = Field(..., description="Time points (h)")
     rmse: float = Field(..., ge=0, description="Root mean squared error")
     r_squared: float = Field(..., le=1, description="Coefficient of determination (R²)")
+
+
+class SaveSimulationRequest(BaseModel):
+    """Request to persist a simulation to history."""
+
+    label: str = Field("", max_length=255, description="User label for the saved run")
+    drug_name: str = Field("", max_length=255, description="Associated drug name")
+    parameters: Dict = Field(..., description="Simulation request parameters")
+    results: Dict = Field(..., description="Simulation results to store")
+
+
+class SimulationRecordSummary(BaseModel):
+    """Lightweight saved-simulation summary for list views."""
+
+    id: int
+    label: str
+    drug_name: str
+    cmax: Optional[float] = None
+    auc: Optional[float] = None
+    half_life: Optional[float] = None
+    created_at: datetime
+
+
+class SimulationRecordDetail(SimulationRecordSummary):
+    """Full saved simulation including stored parameters and results."""
+
+    parameters: Dict
+    results: Dict
 
 
 class DrugData(BaseModel):
