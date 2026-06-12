@@ -61,6 +61,33 @@ Pre-loaded clinical parameters for **40 drugs** across 33 therapeutic categories
 - Input validation via Pydantic v2 field validators
 - CORS configuration
 
+### 9. **Multiple Dosing & Steady State**
+- Repeated dosing via `n_doses` and `dosing_interval`
+- Exact event-based solver (1-compartment IV / first-order oral) and linear
+  superposition for multi-compartment / transit / zero-order models
+- Steady-state summary: Css max/min/avg, accumulation ratio, peak:trough,
+  and a "steady state reached" flag (≈5 half-lives)
+
+### 10. **Nonlinear (Michaelis-Menten) Kinetics**
+- Saturable elimination via `elimination_model="michaelis_menten"` with `Vmax`/`Km`
+- Reproduces the phenytoin hallmark: exposure rises disproportionately with dose
+- Correctly combined with multiple dosing (superposition does not apply, so an
+  event-based integrator is used)
+
+### 11. **Patient Covariate Scaling**
+- Individualize Vd/CL from weight (allometric), age, sex and renal function
+- Cockcroft-Gault creatinine-clearance estimation
+- `/api/patient/covariates` preview endpoint and inline `covariates` on simulations
+
+### 12. **Drug-Drug Interaction Database**
+- 33 clinically established interaction pairs across the 40-drug database
+- Severity, mechanism, clinical effect and management for each
+- Single-drug lookup and multi-drug screening endpoints
+
+### 13. **Simulation History (Persistence)**
+- Save / list / reload / delete simulations via `/api/history`
+- SQLAlchemy-backed, database-agnostic — local SQLite by default, PostgreSQL via `DATABASE_URL`
+
 ---
 
 ## 🏗️ Tech Stack
@@ -174,15 +201,25 @@ PKPD Simulator/
 │   │   │   └── pk_models.py          # Math engine: NCompartmentModel, PDModel, HarmonicsModel
 │   │   ├── routes/
 │   │   │   ├── simulation.py         # /simulate, /population, /sensitivity, /metrics, /estimate
+│   │   │   ├── patient.py            # /patient/covariates
+│   │   │   ├── interactions.py       # /interactions, /interactions/check, /interactions/{drug}
+│   │   │   ├── history.py            # /history CRUD (persistence)
 │   │   │   ├── drugs.py              # /drugs, /drugs/{name}, /drugs/search
 │   │   │   └── health.py             # /health
 │   │   ├── schemas/
 │   │   │   └── __init__.py           # All Pydantic v2 request/response models
 │   │   ├── services/
-│   │   │   └── simulation.py         # Core business logic (ODE solving, Monte Carlo, estimation)
+│   │   │   ├── simulation.py         # Core business logic (ODE solving, multi-dose, Monte Carlo)
+│   │   │   ├── covariates.py         # Allometric + renal covariate scaling
+│   │   │   └── history.py            # Simulation-history persistence service
+│   │   ├── db/
+│   │   │   ├── database.py           # SQLAlchemy engine/session (SQLite default)
+│   │   │   └── models.py             # SimulationRecord ORM model
 │   │   ├── data/
 │   │   │   ├── drugs.json            # 40-drug clinical database (external JSON)
-│   │   │   └── drugs_loader.py       # JSON loader with search/validation
+│   │   │   ├── drugs_loader.py       # JSON loader with search/validation
+│   │   │   ├── interactions.json     # Drug-drug interaction database
+│   │   │   └── interactions_loader.py# Interaction lookup/screening helpers
 │   │   └── utils/
 │   │       └── security.py           # Rate limiting, input sanitization
 │   ├── tests/
@@ -236,11 +273,19 @@ PKPD Simulator/
 
 | Method | Endpoint | Description | Rate Limit |
 |--------|----------|-------------|------------|
-| `POST` | `/api/simulate` | Run single PK/PD simulation | 30/min |
+| `POST` | `/api/simulate` | Run single PK/PD simulation (supports multi-dose, MM kinetics, covariates) | 30/min |
 | `POST` | `/api/simulate/population` | Monte Carlo population simulation | 5/min |
 | `POST` | `/api/analyze/sensitivity` | One-way sensitivity analysis | 10/min |
 | `POST` | `/api/calculate/metrics` | Quick PK metric calculation | — |
 | `POST` | `/api/estimate/parameters` | Fit parameters to observed data | — |
+| `POST` | `/api/patient/covariates` | Preview covariate-adjusted Vd/CL (allometric + renal) | — |
+| `GET`  | `/api/interactions` | List the drug-drug interaction database | — |
+| `POST` | `/api/interactions/check` | Screen a list of co-prescribed drugs | — |
+| `GET`  | `/api/interactions/{drug}` | Interactions involving a single drug | — |
+| `POST` | `/api/history` | Save a simulation to history | — |
+| `GET`  | `/api/history` | List saved simulations (paginated) | — |
+| `GET`  | `/api/history/{id}` | Get a saved simulation | — |
+| `DELETE` | `/api/history/{id}` | Delete a saved simulation | — |
 | `GET`  | `/api/drugs` | List all 40 drugs | — |
 | `GET`  | `/api/drugs/{name}` | Get specific drug by name | — |
 | `GET`  | `/api/drugs/search?category=` | Search drugs by category | — |
@@ -284,7 +329,7 @@ PKPD Simulator/
 
 ## ✅ Testing
 
-### Automated Tests (41 total)
+### Automated Tests (96 total)
 ```bash
 cd backend
 pytest tests/ -v
@@ -292,9 +337,15 @@ pytest tests/ -v
 
 | Test Suite | Tests | What It Validates |
 |-----------|-------|-------------------|
-| `test_pk_models.py` | 17 | Math engine vs. analytical solutions, numerical stability |
+| `test_pk_models.py` | 22 | Math engine vs. analytical solutions, numerical stability |
 | `test_endpoints.py` | 14 | All simulation types, PD models, population sim, estimation |
-| `test_e2e.py` | 10 | Drug DB integrity, multi-compartment workflows, absorption types |
+| `test_e2e.py` | 8 | Drug DB integrity, multi-compartment workflows, absorption types |
+| `test_nonlinear_kinetics.py` | 6 | Michaelis-Menten saturable elimination (zero/first-order limits, dose nonlinearity) |
+| `test_multidose.py` | 10 | Repeated dosing vs. analytical superposition, steady-state metrics |
+| `test_covariates.py` | 11 | Cockcroft-Gault, allometric & renal scaling, covariate-adjusted exposure |
+| `test_patient_endpoint.py` | 3 | Covariate preview endpoint |
+| `test_interactions.py` | 14 | Interaction DB integrity, pairwise screening, endpoints |
+| `test_history.py` | 8 | Simulation-history persistence (service + CRUD endpoints, SQLite) |
 
 ### Manual API Test
 ```bash
@@ -314,14 +365,20 @@ curl -X POST http://localhost:8000/api/simulate \
 
 ## 📈 Future Enhancements
 
-- [ ] Multi-dose steady-state calculations
-- [ ] Nonlinear (Michaelis-Menten) kinetics for Phenytoin
-- [ ] Patient scenario mode (covariates: age, weight, CrCl)
-- [ ] PDF/CSV report generation
-- [ ] PostgreSQL persistence for simulation history
-- [ ] User authentication & saved sessions
-- [ ] Dark mode toggle
-- [ ] Drug-drug interaction database
+- [x] Multi-dose steady-state calculations
+- [x] Nonlinear (Michaelis-Menten) kinetics for Phenytoin
+- [x] Patient scenario mode (covariates: age, weight, CrCl)
+- [x] PDF/CSV report generation *(CSV, JSON, and printable HTML report)*
+- [x] PostgreSQL persistence for simulation history *(SQLAlchemy; SQLite by default, Postgres-ready via `DATABASE_URL`)*
+- [ ] User authentication & saved sessions *(history persistence is in place; per-user auth intentionally deferred — see Roadmap note below)*
+- [x] Dark mode toggle
+- [x] Drug-drug interaction database
+
+> **Roadmap note:** User authentication was deliberately left for a follow-up.
+> It is a security-sensitive, outward-facing feature (password hashing, token
+> issuance, session management) that warrants explicit design review rather than
+> an unsupervised implementation. The simulation-history store is already
+> structured so a `user_id` column and auth dependency can be layered on later.
 
 ---
 
