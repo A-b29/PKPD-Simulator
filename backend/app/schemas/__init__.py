@@ -7,6 +7,39 @@ from typing import List, Dict, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
+class PatientCovariates(BaseModel):
+    """
+    Patient covariates for individualized (covariate-adjusted) dosing.
+
+    When attached to a simulation, these scale the population Vd/CL using
+    standard allometric (weight) and renal-function (CrCl) relationships.
+    """
+
+    weight: float = Field(70.0, gt=0, le=500, description="Body weight (kg)")
+    age: float = Field(40.0, ge=0, le=120, description="Age (years)")
+    sex: str = Field("male", description="Biological sex: 'male' or 'female'")
+    serum_creatinine: Optional[float] = Field(
+        None, gt=0, le=20, description="Serum creatinine (mg/dL); used to estimate CrCl"
+    )
+    crcl: Optional[float] = Field(
+        None, gt=0, le=250, description="Creatinine clearance (mL/min); overrides estimate if given"
+    )
+    renal_fraction: float = Field(
+        0.0,
+        ge=0,
+        le=1,
+        description="Fraction of clearance that is renal (0=fully hepatic, 1=fully renal)",
+    )
+
+    @field_validator("sex")
+    @classmethod
+    def validate_sex(cls, v: str) -> str:
+        """Validate biological sex used by the Cockcroft-Gault estimate."""
+        if v.lower() not in ["male", "female"]:
+            raise ValueError("sex must be 'male' or 'female'")
+        return v.lower()
+
+
 class SimulationRequest(BaseModel):
     """Request model for single simulation endpoint."""
 
@@ -22,6 +55,29 @@ class SimulationRequest(BaseModel):
     ke_tlag: float = Field(0, ge=0, description="Lag time before elimination starts (h)")
     ka: float = Field(1.5, ge=0, description="Absorption rate constant (h⁻¹)")
     tlag: float = Field(0, ge=0, description="Absorption lag time (h)")
+
+    # Nonlinear (Michaelis-Menten) elimination — e.g. Phenytoin
+    elimination_model: str = Field(
+        "linear",
+        description="Elimination kinetics: 'linear' (first-order) or 'michaelis_menten' (saturable)",
+    )
+    vmax: float = Field(
+        0.0, ge=0, description="Maximum elimination rate for MM kinetics (µg/mL/h)"
+    )
+    km: float = Field(
+        0.0, ge=0, description="Michaelis constant for MM kinetics (µg/mL)"
+    )
+
+    # Multiple dosing / steady-state
+    n_doses: int = Field(1, ge=1, le=100, description="Number of repeated doses")
+    dosing_interval: float = Field(
+        24, gt=0, description="Interval between repeated doses (h)"
+    )
+
+    # Patient covariates (optional) — scales Vd/CL when provided
+    covariates: Optional["PatientCovariates"] = Field(
+        None, description="Patient covariates (weight, age, CrCl) for individualized dosing"
+    )
 
     # Multi-compartment parameters
     compartment_params: Dict = Field(
@@ -90,11 +146,30 @@ class SimulationRequest(BaseModel):
             raise ValueError(f"PD model must be one of {valid_models}")
         return v.lower()
 
+    @field_validator("elimination_model")
+    @classmethod
+    def validate_elimination_model(cls, v: str) -> str:
+        """Validate elimination kinetics type."""
+        valid = ["linear", "michaelis_menten"]
+        if v.lower() not in valid:
+            raise ValueError(f"elimination_model must be one of {valid}")
+        return v.lower()
+
     @model_validator(mode="after")
     def validate_post_duration(self):
         """Ensure post_duration_hours <= duration."""
         if self.post_duration_hours > self.duration:
             raise ValueError("post_duration_hours must be <= duration")
+        return self
+
+    @model_validator(mode="after")
+    def validate_michaelis_menten(self):
+        """Require positive Vmax and Km when MM elimination is selected."""
+        if self.elimination_model == "michaelis_menten":
+            if self.vmax <= 0:
+                raise ValueError("vmax must be > 0 for michaelis_menten elimination")
+            if self.km <= 0:
+                raise ValueError("km must be > 0 for michaelis_menten elimination")
         return self
 
 
@@ -113,6 +188,35 @@ class SimulationResponse(BaseModel):
     )
     post_duration_concentration: float = Field(
         ..., description="Concentration at post_duration_hours (µg/mL)"
+    )
+
+    # Multi-dose / steady-state metrics (populated only when n_doses > 1)
+    is_multidose: bool = Field(False, description="Whether this was a multiple-dose simulation")
+    css_max: Optional[float] = Field(
+        None, description="Peak concentration during the last dosing interval (µg/mL)"
+    )
+    css_min: Optional[float] = Field(
+        None, description="Trough concentration during the last dosing interval (µg/mL)"
+    )
+    css_avg: Optional[float] = Field(
+        None, description="Average concentration over the last dosing interval (µg/mL)"
+    )
+    accumulation_ratio: Optional[float] = Field(
+        None, description="Steady-state accumulation ratio (linear kinetics)"
+    )
+    steady_state_reached: Optional[bool] = Field(
+        None, description="Whether ~5 half-lives elapsed within the simulation window"
+    )
+
+    # Covariate adjustment audit (populated only when covariates are supplied)
+    adjusted_vd: Optional[float] = Field(
+        None, description="Covariate-adjusted volume of distribution (L)"
+    )
+    adjusted_cl: Optional[float] = Field(
+        None, description="Covariate-adjusted clearance (L/h)"
+    )
+    estimated_crcl: Optional[float] = Field(
+        None, description="Cockcroft-Gault estimated creatinine clearance (mL/min)"
     )
 
 
@@ -226,6 +330,28 @@ class DrugData(BaseModel):
     dosing_interval: float = Field(12, gt=0, description="Recommended dosing interval (h)")
     adverse_effects: str = Field("", description="Known adverse effects")
     compartments: int = Field(1, ge=1, le=10, description="Number of compartments")
+
+
+class CovariateAdjustmentRequest(BaseModel):
+    """Request to preview covariate-adjusted PK parameters."""
+
+    vd: float = Field(..., gt=0, description="Population volume of distribution (L)")
+    cl: float = Field(..., gt=0, description="Population clearance (L/h)")
+    covariates: PatientCovariates = Field(..., description="Patient covariates")
+
+
+class CovariateAdjustmentResponse(BaseModel):
+    """Covariate-adjusted PK parameters with before/after comparison."""
+
+    original_vd: float = Field(..., description="Population Vd (L)")
+    original_cl: float = Field(..., description="Population CL (L/h)")
+    adjusted_vd: float = Field(..., description="Covariate-adjusted Vd (L)")
+    adjusted_cl: float = Field(..., description="Covariate-adjusted CL (L/h)")
+    estimated_crcl: Optional[float] = Field(
+        None, description="Effective creatinine clearance used (mL/min)"
+    )
+    original_half_life: float = Field(..., description="Half-life with population params (h)")
+    adjusted_half_life: float = Field(..., description="Half-life with adjusted params (h)")
 
 
 class MetricsResponse(BaseModel):

@@ -3,13 +3,14 @@ Simulation service - core business logic for PK/PD calculations.
 Separates mathematical computation from API concerns.
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 import numpy as np
 from scipy.integrate import trapezoid
 from scipy.optimize import minimize
 
 from app.models.pk_models import NCompartmentModel, PDModel
 from app.schemas import SimulationRequest, SimulationResponse
+from app.services.covariates import apply_covariates
 
 
 def calculate_metrics(concentration: np.ndarray, time: np.ndarray) -> Dict:
@@ -75,8 +76,16 @@ def execute_simulation(request: SimulationRequest) -> SimulationResponse:
     # Initialize model
     model = NCompartmentModel(request.compartments)
 
+    # Apply patient covariates (allometric + renal scaling) when supplied.
+    vd, cl = request.vd, request.cl
+    adjusted_vd = adjusted_cl = estimated_crcl = None
+    if request.covariates is not None:
+        vd, cl, cov_info = apply_covariates(request.vd, request.cl, request.covariates)
+        adjusted_vd, adjusted_cl = vd, cl
+        estimated_crcl = cov_info.get("crcl")
+
     # Use provided ke if available, otherwise calculate from cl/vd
-    effective_ke = request.ke if request.ke > 0 else (request.cl / request.vd)
+    effective_ke = request.ke if request.ke > 0 else (cl / vd)
 
     # Set compartment parameters defaults if not provided
     compartment_params = request.compartment_params or {}
@@ -87,37 +96,8 @@ def execute_simulation(request: SimulationRequest) -> SimulationResponse:
             compartment_params = {"k12": 1.5, "k21": 0.5, "k13": 0.8, "k31": 0.3}
     compartment_params["n_transit"] = request.n_transit
 
-    # Calculate plasma concentration
-    if request.route == "IV":
-        c = model.solve_iv_bolus(
-            t,
-            request.dose,
-            request.vd,
-            effective_ke,
-            compartment_params,
-            request.ke_tlag,
-            request.ke_harmonic,
-            request.ke_harmonic_amplitude,
-            request.ke_harmonic_frequency,
-        )
-    else:  # Oral
-        c = model.solve_oral_absorption(
-            t,
-            request.dose,
-            request.vd,
-            effective_ke,
-            request.ka,
-            request.tlag,
-            compartment_params,
-            request.ke_tlag,
-            request.ka_harmonic,
-            request.ka_harmonic_amplitude,
-            request.ka_harmonic_frequency,
-            request.ke_harmonic,
-            request.ke_harmonic_amplitude,
-            request.ke_harmonic_frequency,
-            request.absorption_type,
-        )
+    # Calculate plasma concentration (single- or multiple-dose)
+    c = _compute_concentration(request, t, vd, effective_ke, compartment_params)
 
     # Calculate effect
     effect = calculate_effect(
@@ -143,6 +123,13 @@ def execute_simulation(request: SimulationRequest) -> SimulationResponse:
     # Find concentration at end of duration
     concentration_at_duration = float(c[-1])
 
+    # Steady-state metrics for multiple dosing
+    ss = (
+        _steady_state_metrics(c, t, request, effective_ke)
+        if request.n_doses > 1
+        else {}
+    )
+
     return SimulationResponse(
         time=t.tolist(),
         concentration=c.tolist(),
@@ -153,7 +140,165 @@ def execute_simulation(request: SimulationRequest) -> SimulationResponse:
         half_life=metrics["half_life"],
         concentration_at_duration=concentration_at_duration,
         post_duration_concentration=post_duration_concentration,
+        is_multidose=request.n_doses > 1,
+        css_max=ss.get("css_max"),
+        css_min=ss.get("css_min"),
+        css_avg=ss.get("css_avg"),
+        accumulation_ratio=ss.get("accumulation_ratio"),
+        steady_state_reached=ss.get("steady_state_reached"),
+        adjusted_vd=adjusted_vd,
+        adjusted_cl=adjusted_cl,
+        estimated_crcl=estimated_crcl,
     )
+
+
+def _compute_concentration(
+    request: SimulationRequest,
+    t: np.ndarray,
+    vd: float,
+    effective_ke: float,
+    compartment_params: Dict,
+) -> np.ndarray:
+    """
+    Compute the central-compartment concentration curve for a request,
+    dispatching between single-dose, multi-dose (superposition) and
+    nonlinear/multi-dose (event-based) solvers.
+    """
+    model = NCompartmentModel(request.compartments)
+    is_mm = request.elimination_model == "michaelis_menten"
+
+    # --- Single dose -----------------------------------------------------
+    if request.n_doses <= 1:
+        return _single_dose_curve(model, request, t, vd, effective_ke, compartment_params)
+
+    # --- Multiple doses --------------------------------------------------
+    one_compartment = request.compartments == 1
+    first_order_oral = request.route == "Oral" and request.absorption_type == "first_order"
+
+    # Event-based engine is required for nonlinear (MM) kinetics and is also
+    # exact for the linear 1-compartment IV / first-order oral cases.
+    if one_compartment and (request.route == "IV" or first_order_oral):
+        return model.solve_multidose_1c(
+            t,
+            request.dose,
+            vd,
+            effective_ke,
+            route=request.route,
+            ka=request.ka,
+            tlag=request.tlag,
+            n_doses=request.n_doses,
+            dosing_interval=request.dosing_interval,
+            elimination_model=request.elimination_model,
+            vmax=request.vmax,
+            km=request.km,
+        )
+
+    if is_mm:
+        raise ValueError(
+            "Michaelis-Menten multiple dosing is supported only for "
+            "1-compartment IV or first-order oral models."
+        )
+
+    # Linear superposition for the remaining (multi-compartment / transit /
+    # zero-order) models — valid because linear PK obeys superposition.
+    single = _single_dose_curve(model, request, t, vd, effective_ke, compartment_params)
+    total = np.zeros_like(t)
+    for i in range(request.n_doses):
+        shift = i * request.dosing_interval
+        if shift > t[-1]:
+            break
+        contribution = np.interp(t - shift, t, single, left=0.0, right=single[-1])
+        total += np.where(t >= shift, contribution, 0.0)
+    return total
+
+
+def _single_dose_curve(
+    model: NCompartmentModel,
+    request: SimulationRequest,
+    t: np.ndarray,
+    vd: float,
+    effective_ke: float,
+    compartment_params: Dict,
+) -> np.ndarray:
+    """Single-dose concentration curve for the configured route/absorption."""
+    if request.route == "IV":
+        return model.solve_iv_bolus(
+            t,
+            request.dose,
+            vd,
+            effective_ke,
+            compartment_params,
+            request.ke_tlag,
+            request.ke_harmonic,
+            request.ke_harmonic_amplitude,
+            request.ke_harmonic_frequency,
+            request.elimination_model,
+            request.vmax,
+            request.km,
+        )
+    return model.solve_oral_absorption(
+        t,
+        request.dose,
+        vd,
+        effective_ke,
+        request.ka,
+        request.tlag,
+        compartment_params,
+        request.ke_tlag,
+        request.ka_harmonic,
+        request.ka_harmonic_amplitude,
+        request.ka_harmonic_frequency,
+        request.ke_harmonic,
+        request.ke_harmonic_amplitude,
+        request.ke_harmonic_frequency,
+        request.absorption_type,
+        request.elimination_model,
+        request.vmax,
+        request.km,
+    )
+
+
+def _steady_state_metrics(
+    c: np.ndarray,
+    t: np.ndarray,
+    request: SimulationRequest,
+    effective_ke: float,
+) -> Dict:
+    """
+    Summarize the last dosing interval as steady-state peak/trough/average,
+    plus the linear accumulation ratio and a half-life-based readiness flag.
+    """
+    tau = request.dosing_interval
+    last_start = (request.n_doses - 1) * tau
+    window_end = min(last_start + tau, t[-1])
+
+    mask = (t >= last_start) & (t <= window_end)
+    if mask.sum() < 2:
+        # Dosing interval falls outside the window — summarize the tail instead.
+        mask = t >= max(t[-1] - tau, 0.0)
+    c_window = c[mask]
+    t_window = t[mask]
+
+    css_max = float(np.max(c_window))
+    css_min = float(np.min(c_window))
+    span = float(t_window[-1] - t_window[0])
+    css_avg = float(trapezoid(c_window, t_window) / span) if span > 0 else css_max
+
+    # Accumulation ratio and steady-state readiness are defined for linear PK.
+    accumulation_ratio = None
+    steady_state_reached = None
+    if request.elimination_model == "linear" and effective_ke > 0:
+        accumulation_ratio = float(1.0 / (1.0 - np.exp(-effective_ke * tau)))
+        half_life = np.log(2) / effective_ke
+        steady_state_reached = bool(last_start >= 5 * half_life)
+
+    return {
+        "css_max": css_max,
+        "css_min": css_min,
+        "css_avg": css_avg,
+        "accumulation_ratio": accumulation_ratio,
+        "steady_state_reached": steady_state_reached,
+    }
 
 
 def calculate_effect(
