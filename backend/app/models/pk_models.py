@@ -104,6 +104,26 @@ class NCompartmentModel:
 
         return derivatives
 
+    @staticmethod
+    def _elimination_rate(
+        c: float,
+        ke_active: float,
+        elimination_model: str,
+        vmax: float,
+        km: float,
+    ) -> float:
+        """
+        Elimination rate expressed in concentration/time units.
+
+        - linear:          rate = ke * C
+        - michaelis_menten: rate = Vmax * C / (Km + C)   (saturable)
+        """
+        c = max(c, 0.0)
+        if elimination_model == "michaelis_menten":
+            denom = km + c
+            return (vmax * c / denom) if denom > 0 else 0.0
+        return ke_active * c
+
     def solve_iv_bolus(
         self,
         t: np.ndarray,
@@ -115,6 +135,9 @@ class NCompartmentModel:
         ke_harmonic: bool = False,
         ke_harmonic_amp: float = 0.1,
         ke_harmonic_freq: float = 0.1,
+        elimination_model: str = "linear",
+        vmax: float = 0.0,
+        km: float = 0.0,
     ) -> np.ndarray:
         """
         IV bolus administration for N-compartment model.
@@ -131,6 +154,9 @@ class NCompartmentModel:
             ke_harmonic: Enable harmonic modulation of ke
             ke_harmonic_amp: Amplitude of ke harmonics
             ke_harmonic_freq: Frequency of ke harmonics
+            elimination_model: "linear" or "michaelis_menten" (saturable elimination)
+            vmax: Maximum elimination rate for MM kinetics (µg/mL/h)
+            km: Michaelis constant for MM kinetics (µg/mL)
 
         Returns:
             Central compartment concentration array (µg/mL)
@@ -138,10 +164,13 @@ class NCompartmentModel:
         if compartment_params is None:
             compartment_params = {}
 
+        is_mm = elimination_model == "michaelis_menten"
+
         if (
             self.n_compartments == 1
             and ke_tlag == 0
             and not ke_harmonic
+            and not is_mm
         ):
             return (dose / vd) * np.exp(-ke * t)
 
@@ -159,7 +188,12 @@ class NCompartmentModel:
             dydt = self._distribution_derivatives(
                 y[0], np.asarray(y[1:]), compartment_params
             )
-            dydt[0] -= ke_active * y[0]
+            # IV bolus state is in concentration units, so the elimination term
+            # is already in concentration/time.
+            elim = 0.0 if t_val < ke_tlag else self._elimination_rate(
+                y[0], ke_active, elimination_model, vmax, km
+            )
+            dydt[0] -= elim
             return dydt.tolist()
 
         y0 = [dose / vd] + [0] * (self.n_compartments - 1)
@@ -183,6 +217,9 @@ class NCompartmentModel:
         ke_harmonic_amp: float = 0.1,
         ke_harmonic_freq: float = 0.1,
         absorption_type: str = "first_order",
+        elimination_model: str = "linear",
+        vmax: float = 0.0,
+        km: float = 0.0,
     ) -> np.ndarray:
         """
         Oral absorption for N-compartment model with optional harmonics.
@@ -226,6 +263,9 @@ class NCompartmentModel:
                 ke_harmonic,
                 ke_harmonic_amp,
                 ke_harmonic_freq,
+                elimination_model,
+                vmax,
+                km,
             )
 
         if absorption_type == "zero_order":
@@ -240,6 +280,9 @@ class NCompartmentModel:
                 ke_harmonic,
                 ke_harmonic_amp,
                 ke_harmonic_freq,
+                elimination_model,
+                vmax,
+                km,
             )
 
         def model(y, t_val):
@@ -262,7 +305,12 @@ class NCompartmentModel:
             distribution = self._distribution_derivatives(
                 y[1], np.asarray(y[2:]), compartment_params
             )
-            distribution[0] += ka_eff * y[0] - ke_eff * y[1]
+            # Central compartment is in amount units here, so convert the
+            # concentration-based elimination rate back to amount (× Vd).
+            elim_amt = 0.0 if t_val < ke_tlag else vd * self._elimination_rate(
+                y[1] / vd, ke_eff, elimination_model, vmax, km
+            )
+            distribution[0] += ka_eff * y[0] - elim_amt
             dydt = [-ka_eff * y[0], *distribution.tolist()]
             return dydt
 
@@ -294,6 +342,9 @@ class NCompartmentModel:
         ke_harmonic: bool = False,
         ke_harmonic_amp: float = 0.1,
         ke_harmonic_freq: float = 0.1,
+        elimination_model: str = "linear",
+        vmax: float = 0.0,
+        km: float = 0.0,
     ) -> np.ndarray:
         """
         Transit compartment absorption model with elimination delay.
@@ -341,8 +392,11 @@ class NCompartmentModel:
             # Transit compartments
             for i in range(1, n_transit):
                 dydt.append(ktr * y[i - 1] - ktr * y[i])
-            # Central
-            dydt.append(ktr * y[n_transit - 1] - ke_eff * y[n_transit])
+            # Central (amount units → convert concentration-based elimination × Vd)
+            elim_amt = 0.0 if t_val < ke_tlag else vd * self._elimination_rate(
+                y[n_transit] / vd, ke_eff, elimination_model, vmax, km
+            )
+            dydt.append(ktr * y[n_transit - 1] - elim_amt)
 
             return dydt
 
@@ -364,6 +418,9 @@ class NCompartmentModel:
         ke_harmonic: bool = False,
         ke_harmonic_amp: float = 0.1,
         ke_harmonic_freq: float = 0.1,
+        elimination_model: str = "linear",
+        vmax: float = 0.0,
+        km: float = 0.0,
     ) -> np.ndarray:
         """
         Zero-order input model with a constant absorption rate over a finite duration.
@@ -388,7 +445,11 @@ class NCompartmentModel:
             dydt = self._distribution_derivatives(
                 y[0], np.asarray(y[1:]), compartment_params
             )
-            dydt[0] += input_amount - ke_eff * y[0]
+            # Zero-order state stored as amount; convert concentration elimination × Vd.
+            elim_amt = 0.0 if t_val < ke_tlag else vd * self._elimination_rate(
+                y[0] / vd, ke_eff, elimination_model, vmax, km
+            )
+            dydt[0] += input_amount - elim_amt
             return dydt.tolist()
 
         y0 = [0] * self.n_compartments
@@ -396,6 +457,105 @@ class NCompartmentModel:
         solution = odeint(model, y0, t_shifted)
         c = np.where(t >= tlag, solution[:, 0] / vd, 0)
         return np.maximum(c, 0)
+
+    def solve_multidose_1c(
+        self,
+        t: np.ndarray,
+        dose: float,
+        vd: float,
+        ke: float,
+        route: str = "IV",
+        ka: float = 1.5,
+        tlag: float = 0.0,
+        n_doses: int = 1,
+        dosing_interval: float = 24.0,
+        elimination_model: str = "linear",
+        vmax: float = 0.0,
+        km: float = 0.0,
+    ) -> np.ndarray:
+        """
+        Event-based repeated-dose solver for a 1-compartment model.
+
+        Integrates dose-by-dose, injecting each dose at its administration time.
+        Unlike superposition this stays correct under Michaelis-Menten (saturable)
+        elimination, where the principle of superposition does not hold — which is
+        exactly the behaviour that makes drugs like phenytoin nonlinear.
+
+        Supports IV bolus and first-order oral absorption.
+
+        Args:
+            t: Time array (hours)
+            dose: Amount of each dose (mg)
+            vd: Volume of distribution (L)
+            ke: Linear elimination rate constant (h^-1)
+            route: "IV" or "Oral"
+            ka: Absorption rate constant for oral (h^-1)
+            tlag: Absorption lag time per dose for oral (h)
+            n_doses: Number of repeated doses
+            dosing_interval: Interval between doses (h)
+            elimination_model: "linear" or "michaelis_menten"
+            vmax: Maximum elimination rate for MM kinetics (µg/mL/h)
+            km: Michaelis constant for MM kinetics (µg/mL)
+
+        Returns:
+            Central compartment concentration array (µg/mL)
+        """
+        t = np.asarray(t, dtype=float)
+        t_max = float(t[-1]) if len(t) else 0.0
+        is_iv = route.upper() == "IV"
+
+        if is_iv:
+            # State is concentration directly.
+            def deriv(y, _t):
+                return [-self._elimination_rate(y[0], ke, elimination_model, vmax, km)]
+
+            def inject(state):
+                state[0] += dose / vd
+
+            state = np.array([0.0])
+            central = lambda s: s[0]
+            offset = 0.0
+        else:
+            # Oral first-order: state = [gut amount, central amount].
+            def deriv(y, _t):
+                a_gut, a_cen = y[0], y[1]
+                elim_amt = vd * self._elimination_rate(
+                    a_cen / vd, ke, elimination_model, vmax, km
+                )
+                return [-ka * a_gut, ka * a_gut - elim_amt]
+
+            def inject(state):
+                state[0] += dose
+
+            state = np.array([0.0, 0.0])
+            central = lambda s: s[1] / vd
+            offset = tlag  # each dose appears in the gut after the absorption lag
+
+        # Dose entry times within the simulation window.
+        inj_times = sorted(
+            et
+            for et in (i * dosing_interval + offset for i in range(n_doses))
+            if et <= t_max + 1e-9
+        )
+
+        out = np.empty_like(t)
+        cur_t = 0.0
+        inj_idx = 0
+        for k, tk in enumerate(t):
+            # Inject every dose scheduled at or before this time point.
+            while inj_idx < len(inj_times) and inj_times[inj_idx] <= tk + 1e-9:
+                ti = inj_times[inj_idx]
+                if ti > cur_t:
+                    state = odeint(deriv, state, np.array([cur_t, ti]))[-1]
+                    cur_t = ti
+                inject(state)
+                inj_idx += 1
+            if tk > cur_t:
+                state = odeint(deriv, state, np.array([cur_t, tk]))[-1]
+                cur_t = tk
+            out[k] = max(central(state), 0.0)
+
+        return out
 
 
 class PDModel:

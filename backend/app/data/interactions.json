@@ -1,0 +1,266 @@
+[
+  {
+    "drug_a": "warfarin",
+    "drug_b": "ibuprofen",
+    "severity": "major",
+    "mechanism": "Additive antiplatelet effect plus gastric mucosal injury",
+    "effect": "Markedly increased risk of gastrointestinal and other bleeding",
+    "management": "Avoid combination; prefer acetaminophen for analgesia. If unavoidable, use gastroprotection and monitor for bleeding."
+  },
+  {
+    "drug_a": "warfarin",
+    "drug_b": "naproxen",
+    "severity": "major",
+    "mechanism": "NSAID antiplatelet effect and GI irritation add to anticoagulation",
+    "effect": "Increased bleeding risk",
+    "management": "Avoid; use acetaminophen instead. Monitor INR and for signs of bleeding if co-administered."
+  },
+  {
+    "drug_a": "warfarin",
+    "drug_b": "fluconazole",
+    "severity": "major",
+    "mechanism": "Fluconazole inhibits CYP2C9, reducing S-warfarin metabolism",
+    "effect": "Elevated INR and bleeding risk",
+    "management": "Reduce warfarin dose and monitor INR closely during and after azole therapy."
+  },
+  {
+    "drug_a": "warfarin",
+    "drug_b": "rifampicin",
+    "severity": "major",
+    "mechanism": "Rifampicin induces CYP2C9/3A4, accelerating warfarin metabolism",
+    "effect": "Reduced anticoagulant effect (subtherapeutic INR)",
+    "management": "Anticipate large warfarin dose increases; monitor INR frequently and re-adjust when rifampicin is stopped."
+  },
+  {
+    "drug_a": "warfarin",
+    "drug_b": "erythromycin",
+    "severity": "moderate",
+    "mechanism": "CYP3A4 inhibition reduces warfarin clearance",
+    "effect": "Increased INR",
+    "management": "Monitor INR; consider a temporary warfarin dose reduction."
+  },
+  {
+    "drug_a": "warfarin",
+    "drug_b": "amoxicillin",
+    "severity": "moderate",
+    "mechanism": "Disruption of vitamin K-producing gut flora",
+    "effect": "Potentiated anticoagulant effect, raised INR",
+    "management": "Monitor INR during antibiotic courses."
+  },
+  {
+    "drug_a": "phenytoin",
+    "drug_b": "fluconazole",
+    "severity": "major",
+    "mechanism": "Fluconazole inhibits CYP2C9, the saturable pathway for phenytoin",
+    "effect": "Sharp, nonlinear rise in phenytoin levels and toxicity",
+    "management": "Monitor phenytoin concentrations; reduce dose proactively."
+  },
+  {
+    "drug_a": "phenytoin",
+    "drug_b": "rifampicin",
+    "severity": "major",
+    "mechanism": "Enzyme induction increases phenytoin metabolism",
+    "effect": "Subtherapeutic phenytoin and loss of seizure control",
+    "management": "Monitor levels; phenytoin dose increases are often required."
+  },
+  {
+    "drug_a": "phenytoin",
+    "drug_b": "valproic_acid",
+    "severity": "moderate",
+    "mechanism": "Valproate displaces phenytoin from albumin and inhibits its metabolism",
+    "effect": "Altered free phenytoin fraction; total level may mislead",
+    "management": "Interpret free (unbound) phenytoin where available; monitor for toxicity."
+  },
+  {
+    "drug_a": "phenytoin",
+    "drug_b": "warfarin",
+    "severity": "moderate",
+    "mechanism": "Bidirectional CYP2C9 competition and protein-binding displacement",
+    "effect": "Unpredictable changes in INR and phenytoin levels",
+    "management": "Monitor both INR and phenytoin concentrations closely."
+  },
+  {
+    "drug_a": "methotrexate",
+    "drug_b": "ibuprofen",
+    "severity": "major",
+    "mechanism": "NSAIDs reduce renal clearance of methotrexate",
+    "effect": "Methotrexate accumulation with marrow and mucosal toxicity",
+    "management": "Avoid NSAIDs with high-dose methotrexate; monitor levels and renal function."
+  },
+  {
+    "drug_a": "methotrexate",
+    "drug_b": "naproxen",
+    "severity": "major",
+    "mechanism": "NSAID-mediated reduction in renal methotrexate excretion",
+    "effect": "Increased methotrexate toxicity",
+    "management": "Avoid combination, especially with high-dose regimens."
+  },
+  {
+    "drug_a": "methotrexate",
+    "drug_b": "omeprazole",
+    "severity": "moderate",
+    "mechanism": "PPIs may impair renal elimination of methotrexate",
+    "effect": "Delayed methotrexate clearance",
+    "management": "Consider holding PPI around high-dose methotrexate; monitor levels."
+  },
+  {
+    "drug_a": "cyclosporine",
+    "drug_b": "atorvastatin",
+    "severity": "major",
+    "mechanism": "Cyclosporine inhibits CYP3A4 and OATP1B1, raising statin exposure",
+    "effect": "Increased risk of myopathy and rhabdomyolysis",
+    "management": "Use the lowest statin dose or alternative; monitor for muscle symptoms and CK."
+  },
+  {
+    "drug_a": "cyclosporine",
+    "drug_b": "erythromycin",
+    "severity": "major",
+    "mechanism": "CYP3A4 inhibition reduces cyclosporine metabolism",
+    "effect": "Elevated cyclosporine levels and nephrotoxicity",
+    "management": "Monitor cyclosporine trough and renal function; adjust dose."
+  },
+  {
+    "drug_a": "cyclosporine",
+    "drug_b": "rifampicin",
+    "severity": "major",
+    "mechanism": "Potent enzyme induction lowers cyclosporine exposure",
+    "effect": "Risk of graft rejection from subtherapeutic levels",
+    "management": "Monitor levels; substantial dose increases usually needed."
+  },
+  {
+    "drug_a": "tacrolimus",
+    "drug_b": "fluconazole",
+    "severity": "major",
+    "mechanism": "Azole CYP3A4 inhibition reduces tacrolimus metabolism",
+    "effect": "Elevated tacrolimus levels with nephro/neurotoxicity",
+    "management": "Pre-emptively reduce tacrolimus dose and monitor trough levels."
+  },
+  {
+    "drug_a": "tacrolimus",
+    "drug_b": "erythromycin",
+    "severity": "major",
+    "mechanism": "CYP3A4 inhibition by macrolide",
+    "effect": "Increased tacrolimus concentration and toxicity",
+    "management": "Monitor trough; reduce dose or choose a non-interacting antibiotic."
+  },
+  {
+    "drug_a": "atorvastatin",
+    "drug_b": "erythromycin",
+    "severity": "major",
+    "mechanism": "CYP3A4 inhibition increases atorvastatin exposure",
+    "effect": "Myopathy and rhabdomyolysis risk",
+    "management": "Avoid or hold statin during macrolide course; counsel on muscle symptoms."
+  },
+  {
+    "drug_a": "atorvastatin",
+    "drug_b": "ritonavir",
+    "severity": "major",
+    "mechanism": "Potent CYP3A4 inhibition markedly raises statin levels",
+    "effect": "High rhabdomyolysis risk",
+    "management": "Use lowest possible dose or a non-CYP3A4 statin; monitor closely."
+  },
+  {
+    "drug_a": "gentamicin",
+    "drug_b": "vancomycin",
+    "severity": "major",
+    "mechanism": "Additive nephrotoxic and ototoxic effects",
+    "effect": "Acute kidney injury and hearing loss",
+    "management": "Monitor levels, renal function and auditory symptoms; adjust dosing intervals."
+  },
+  {
+    "drug_a": "gentamicin",
+    "drug_b": "ibuprofen",
+    "severity": "moderate",
+    "mechanism": "NSAID-reduced renal perfusion compounds aminoglycoside nephrotoxicity",
+    "effect": "Increased risk of acute kidney injury",
+    "management": "Avoid NSAIDs; monitor renal function and gentamicin levels."
+  },
+  {
+    "drug_a": "ciprofloxacin",
+    "drug_b": "theophylline",
+    "severity": "major",
+    "mechanism": "Ciprofloxacin inhibits CYP1A2, reducing theophylline clearance",
+    "effect": "Theophylline toxicity (seizures, arrhythmia)",
+    "management": "Avoid combination or reduce theophylline dose with level monitoring."
+  },
+  {
+    "drug_a": "ciprofloxacin",
+    "drug_b": "tacrolimus",
+    "severity": "moderate",
+    "mechanism": "Additive QT prolongation and minor metabolic interference",
+    "effect": "Increased QT and possible tacrolimus elevation",
+    "management": "Monitor ECG and tacrolimus levels."
+  },
+  {
+    "drug_a": "erythromycin",
+    "drug_b": "theophylline",
+    "severity": "moderate",
+    "mechanism": "CYP3A4/1A2 inhibition reduces theophylline clearance",
+    "effect": "Raised theophylline levels",
+    "management": "Monitor theophylline concentration; adjust dose."
+  },
+  {
+    "drug_a": "erythromycin",
+    "drug_b": "haloperidol",
+    "severity": "major",
+    "mechanism": "Additive QT prolongation plus reduced haloperidol metabolism",
+    "effect": "Risk of torsades de pointes",
+    "management": "Avoid; if needed, monitor ECG and electrolytes."
+  },
+  {
+    "drug_a": "fluoxetine",
+    "drug_b": "sertraline",
+    "severity": "moderate",
+    "mechanism": "Additive serotonergic activity",
+    "effect": "Serotonin syndrome risk",
+    "management": "Avoid combining two SSRIs; allow washout when switching."
+  },
+  {
+    "drug_a": "fluoxetine",
+    "drug_b": "haloperidol",
+    "severity": "moderate",
+    "mechanism": "Fluoxetine inhibits CYP2D6, raising haloperidol levels",
+    "effect": "Increased extrapyramidal effects and QT prolongation",
+    "management": "Monitor for EPS and QT; consider dose reduction."
+  },
+  {
+    "drug_a": "ritonavir",
+    "drug_b": "efavirenz",
+    "severity": "moderate",
+    "mechanism": "Mixed CYP induction/inhibition between antiretrovirals",
+    "effect": "Altered exposure of both agents",
+    "management": "Use established regimen-specific dosing; monitor efficacy and tolerability."
+  },
+  {
+    "drug_a": "rifampicin",
+    "drug_b": "atorvastatin",
+    "severity": "moderate",
+    "mechanism": "Enzyme induction lowers statin exposure",
+    "effect": "Reduced lipid-lowering efficacy",
+    "management": "Monitor lipids; statin dose may need adjustment."
+  },
+  {
+    "drug_a": "rifampicin",
+    "drug_b": "efavirenz",
+    "severity": "moderate",
+    "mechanism": "Rifampicin induces efavirenz metabolism",
+    "effect": "Subtherapeutic efavirenz levels",
+    "management": "Adjust efavirenz dose per guidelines when co-administered with rifampicin."
+  },
+  {
+    "drug_a": "digoxin",
+    "drug_b": "erythromycin",
+    "severity": "moderate",
+    "mechanism": "Altered gut flora and P-glycoprotein inhibition increase digoxin absorption",
+    "effect": "Elevated digoxin levels and toxicity",
+    "management": "Monitor digoxin level and for signs of toxicity."
+  },
+  {
+    "drug_a": "digoxin",
+    "drug_b": "ibuprofen",
+    "severity": "moderate",
+    "mechanism": "NSAID reduction in renal function decreases digoxin clearance",
+    "effect": "Increased digoxin concentration",
+    "management": "Monitor renal function and digoxin level."
+  }
+]

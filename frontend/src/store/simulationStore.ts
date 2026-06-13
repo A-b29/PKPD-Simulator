@@ -86,6 +86,12 @@ const defaultParams: SimulationParams = {
   ke_harmonic: false,
   ke_harmonic_amplitude: 0.1,
   ke_harmonic_frequency: 0.1,
+  elimination_model: "linear",
+  vmax: 0,
+  km: 0,
+  n_doses: 1,
+  dosing_interval: 24,
+  covariates: null,
 };
 
 const defaultCVs: Record<string, number> = {

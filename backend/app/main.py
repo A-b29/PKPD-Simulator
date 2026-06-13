@@ -3,6 +3,7 @@ FastAPI application factory.
 Creates and configures the main FastAPI app with all routes.
 """
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
@@ -12,12 +13,21 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 import logging
 
-from app.routes import simulation, drugs, health
+from app.routes import simulation, drugs, health, patient, interactions, history
+from app.db.database import init_db
 
 logger = logging.getLogger(__name__)
 
 # Initialize rate limiter
 limiter = Limiter(key_func=get_remote_address)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Create database tables for simulation-history persistence on startup."""
+    init_db()
+    yield
+
 
 # Create FastAPI app instance
 app = FastAPI(
@@ -27,6 +37,7 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
+    lifespan=lifespan,
 )
 
 # Add rate limiter to app state
@@ -111,6 +122,15 @@ app.include_router(simulation.router)
 # Drug database endpoints
 app.include_router(drugs.router)
 
+# Patient covariate endpoints
+app.include_router(patient.router)
+
+# Drug-drug interaction endpoints
+app.include_router(interactions.router)
+
+# Simulation-history persistence endpoints
+app.include_router(history.router)
+
 # ==================== ROOT ENDPOINTS ====================
 
 
@@ -132,6 +152,9 @@ async def root():
             "sensitivity": "/api/analyze/sensitivity",
             "metrics": "/api/calculate/metrics",
             "parameters": "/api/estimate/parameters",
+            "covariates": "/api/patient/covariates",
+            "interactions": "/api/interactions",
+            "history": "/api/history",
             "drugs": "/api/drugs",
             "health": "/api/health",
         },

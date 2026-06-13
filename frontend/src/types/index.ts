@@ -43,6 +43,27 @@ export interface SimulationParams {
   e0: number;
   kin: number; // For indirect model
   kout: number; // For indirect model
+
+  // Nonlinear (Michaelis-Menten) elimination
+  elimination_model?: "linear" | "michaelis_menten";
+  vmax?: number; // µg/mL/h
+  km?: number; // µg/mL
+
+  // Multiple dosing / steady state
+  n_doses?: number;
+  dosing_interval?: number; // h
+
+  // Patient covariates (optional individualization)
+  covariates?: PatientCovariates | null;
+}
+
+export interface PatientCovariates {
+  weight: number; // kg
+  age: number; // years
+  sex: "male" | "female";
+  serum_creatinine?: number | null; // mg/dL
+  crcl?: number | null; // mL/min
+  renal_fraction: number; // 0-1
 }
 
 export interface SimulationResult {
@@ -55,6 +76,59 @@ export interface SimulationResult {
   half_life: number;
   concentration_at_duration: number;
   post_duration_concentration: number;
+
+  // Multi-dose / steady-state metrics (present when n_doses > 1)
+  is_multidose?: boolean;
+  css_max?: number | null;
+  css_min?: number | null;
+  css_avg?: number | null;
+  accumulation_ratio?: number | null;
+  steady_state_reached?: boolean | null;
+
+  // Covariate-adjusted parameters (present when covariates supplied)
+  adjusted_vd?: number | null;
+  adjusted_cl?: number | null;
+  estimated_crcl?: number | null;
+}
+
+export interface DrugInteraction {
+  drug_a: string;
+  drug_b: string;
+  severity: "major" | "moderate" | "minor";
+  mechanism: string;
+  effect: string;
+  management: string;
+}
+
+export interface InteractionCheckResult {
+  interactions: DrugInteraction[];
+  count: number;
+  highest_severity: "major" | "moderate" | "minor" | null;
+}
+
+export interface CovariateAdjustment {
+  original_vd: number;
+  original_cl: number;
+  adjusted_vd: number;
+  adjusted_cl: number;
+  estimated_crcl: number | null;
+  original_half_life: number;
+  adjusted_half_life: number;
+}
+
+export interface SimulationRecordSummary {
+  id: number;
+  label: string;
+  drug_name: string;
+  cmax: number | null;
+  auc: number | null;
+  half_life: number | null;
+  created_at: string;
+}
+
+export interface SimulationRecordDetail extends SimulationRecordSummary {
+  parameters: Record<string, any>;
+  results: Record<string, any>;
 }
 
 export interface Drug {
